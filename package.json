@@ -1,0 +1,10 @@
+{
+  "name": "cozian-leave-management",
+  "version": "1.0.0",
+  "private": true,
+  "description": "입사일 기준으로 갱신되는 직원 연차 관리 시스템",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

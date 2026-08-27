@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>코지안 직원 연차 관리</title>
+<meta name="description" content="입사일 기준으로 연차가 갱신되는 직원 연차 관리 시스템" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>" />
+<link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+
+<!-- ─────────────────────────── 잠금 화면 ─────────────────────────── -->
+<div id="lockScreen" class="lock" hidden>
+  <form id="lockForm" class="lock__card">
+    <div class="lock__icon">🔒</div>
+    <h1 class="lock__title">관리자 확인</h1>
+    <p class="lock__desc">관리자 비밀번호를 입력하세요.</p>
+    <input id="lockInput" class="input lock__input" type="password" inputmode="numeric"
+           autocomplete="current-password" placeholder="비밀번호" required />
+    <p id="lockError" class="lock__error" hidden>비밀번호가 올바르지 않습니다.</p>
+    <button class="btn btn--primary btn--block" type="submit">확인</button>
+  </form>
+</div>
+
+<!-- ─────────────────────────── 본 화면 ─────────────────────────── -->
+<div id="app" hidden>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="topbar__brand">
+        <span class="topbar__logo">📅</span>
+        <div>
+          <h1 class="topbar__title" id="companyTitle">코지안 직원 연차 관리</h1>
+          <p class="topbar__sub">입사일 기준 연차 자동 갱신 · <span id="todayLabel"></span></p>
+        </div>
+      </div>
+      <div class="topbar__actions">
+        <button class="btn" id="btnSettings" type="button">설정</button>
+        <button class="btn" id="btnData" type="button">데이터</button>
+        <button class="btn btn--primary" id="btnAddEmployee" type="button">+ 직원 추가</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- 요약 카드 -->
+    <section class="stats" id="stats"></section>
+
+    <!-- 곧 갱신되는 직원 -->
+    <section class="panel" id="renewalPanel" hidden>
+      <div class="panel__head">
+        <h2 class="panel__title">🎉 30일 내 연차 갱신 예정</h2>
+      </div>
+      <div class="chips" id="renewalList"></div>
+    </section>
+
+    <!-- 직원 목록 -->
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="panel__title">직원 목록</h2>
+        <div class="panel__tools">
+          <input id="search" class="input input--search" type="search"
+                 placeholder="이름 · 부서 · 사번 검색" />
+          <select id="filterActive" class="input input--select">
+            <option value="active">재직자</option>
+            <option value="all">전체</option>
+            <option value="inactive">퇴사자</option>
+          </select>
+          <select id="sortBy" class="input input--select">
+            <option value="hireDate">입사일순</option>
+            <option value="name">이름순</option>
+            <option value="remaining">잔여 연차순</option>
+            <option value="renewal">갱신 임박순</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="employeeTable">
+          <thead>
+            <tr>
+              <th>직원</th>
+              <th>입사일</th>
+              <th>근속</th>
+              <th>연차 연도</th>
+              <th class="num">부여</th>
+              <th class="num">사용</th>
+              <th class="num">잔여</th>
+              <th>갱신까지</th>
+              <th class="actions-col">관리</th>
+            </tr>
+          </thead>
+          <tbody id="employeeBody"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="emptyState" hidden>
+        등록된 직원이 없습니다. <strong>+ 직원 추가</strong> 버튼으로 시작하세요.
+      </p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    데이터는 이 브라우저에만 저장됩니다. 정기적으로 <strong>데이터 → JSON 내보내기</strong>로 백업하세요.
+  </footer>
+</div>
+
+<!-- ─────────────────────────── 모달 ─────────────────────────── -->
+
+<!-- 직원 등록/수정 -->
+<dialog class="modal" id="employeeModal">
+  <form method="dialog" id="employeeForm" class="modal__body">
+    <h2 class="modal__title" id="employeeModalTitle">직원 추가</h2>
+    <input type="hidden" name="id" />
+    <div class="grid2">
+      <label class="field">
+        <span class="field__label">이름 <b>*</b></span>
+        <input class="input" name="name" required maxlength="40" />
+      </label>
+      <label class="field">
+        <span class="field__label">사번</span>
+        <input class="input" name="employeeNo" maxlength="20" />
+      </label>
+      <label class="field">
+        <span class="field__label">부서</span>
+        <input class="input" name="department" maxlength="30" />
+      </label>
+      <label class="field">
+        <span class="field__label">직급</span>
+        <input class="input" name="position" maxlength="30" />
+      </label>
+      <label class="field">
+        <span class="field__label">입사일 <b>*</b></span>
+        <input class="input" name="hireDate" type="date" required />
+        <span class="field__hint">이 날짜의 월·일에 맞춰 매년 연차가 갱신됩니다.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">재직 상태</span>
+        <select class="input" name="active">
+          <option value="true">재직</option>
+          <option value="false">퇴사</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">
+      <span class="field__label">메모</span>
+      <textarea class="input" name="memo" rows="2" maxlength="300"></textarea>
+    </label>
+    <p class="form-error" id="employeeFormError" hidden></p>
+    <div class="modal__foot">
+      <button class="btn" value="cancel" formnovalidate type="submit">취소</button>
+      <button class="btn btn--primary" value="save" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 연차 차감 -->
+<dialog class="modal" id="leaveModal">
+  <form method="dialog" id="leaveForm" class="modal__body">
+    <h2 class="modal__title">연차 사용 등록 (차감)</h2>
+    <p class="modal__sub" id="leaveModalWho"></p>
+    <input type="hidden" name="employeeId" />
+    <div class="grid2">
+      <label class="field">
+        <span class="field__label">사용일 <b>*</b></span>
+        <input class="input" name="date" type="date" required />
+      </label>
+      <label class="field">
+        <span class="field__label">종류</span>
+        <select class="input" name="type" id="leaveType">
+          <option value="연차" data-days="1">연차 (1일)</option>
+          <option value="반차" data-days="0.5">반차 (0.5일)</option>
+          <option value="오전반차" data-days="0.5">오전 반차 (0.5일)</option>
+          <option value="오후반차" data-days="0.5">오후 반차 (0.5일)</option>
+          <option value="반반차" data-days="0.25">반반차 (0.25일)</option>
+          <option value="기타" data-days="1">기타 (직접 입력)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">차감 일수 <b>*</b></span>
+        <input class="input" name="days" type="number" step="0.25" min="0.25" max="30" required value="1" />
+      </label>
+      <label class="field">
+        <span class="field__label">사유</span>
+        <input class="input" name="reason" maxlength="60" placeholder="예: 개인 사유" />
+      </label>
+    </div>
+    <div class="callout" id="leaveBalanceHint"></div>
+    <p class="form-error" id="leaveFormError" hidden></p>
+    <div class="modal__foot">
+      <button class="btn" value="cancel" formnovalidate type="submit">취소</button>
+      <button class="btn btn--primary" value="save" type="submit">차감하기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 연차 수동 조정 -->
+<dialog class="modal" id="adjustModal">
+  <form method="dialog" id="adjustForm" class="modal__body">
+    <h2 class="modal__title">연차 수동 조정</h2>
+    <p class="modal__sub" id="adjustModalWho"></p>
+    <input type="hidden" name="employeeId" />
+    <div class="grid2">
+      <label class="field">
+        <span class="field__label">적용일 <b>*</b></span>
+        <input class="input" name="date" type="date" required />
+        <span class="field__hint">이 날짜가 속한 연차 연도에 반영됩니다.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">조정 일수 <b>*</b></span>
+        <input class="input" name="days" type="number" step="0.25" min="-40" max="40" required value="1" />
+        <span class="field__hint">더할 땐 양수, 뺄 땐 음수 (예: -2)</span>
+      </label>
+    </div>
+    <label class="field">
+      <span class="field__label">사유 <b>*</b></span>
+      <input class="input" name="reason" required maxlength="60" placeholder="예: 전년도 이월, 포상 휴가" />
+    </label>
+    <p class="form-error" id="adjustFormError" hidden></p>
+    <div class="modal__foot">
+      <button class="btn" value="cancel" formnovalidate type="submit">취소</button>
+      <button class="btn btn--primary" value="save" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 직원 상세 -->
+<dialog class="modal modal--wide" id="detailModal">
+  <div class="modal__body">
+    <h2 class="modal__title" id="detailTitle">직원 상세</h2>
+    <div id="detailContent"></div>
+    <div class="modal__foot">
+      <button class="btn" type="button" data-close-detail>닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 데이터 -->
+<dialog class="modal" id="dataModal">
+  <div class="modal__body">
+    <h2 class="modal__title">데이터 백업 · 복원</h2>
+    <p class="modal__sub">
+      데이터는 이 브라우저에만 저장됩니다. 다른 기기에서 쓰거나 백업하려면 파일로 내보내세요.
+    </p>
+    <div class="stack">
+      <button class="btn btn--block" id="btnExportJSON" type="button">JSON 내보내기 (백업)</button>
+      <button class="btn btn--block" id="btnExportCSV" type="button">CSV 내보내기 (현황표)</button>
+      <button class="btn btn--block" id="btnExportLeaveCSV" type="button">CSV 내보내기 (사용 내역)</button>
+      <hr class="rule" />
+      <label class="btn btn--block" for="importFile">JSON 가져오기 (복원)</label>
+      <input id="importFile" type="file" accept="application/json,.json" hidden />
+      <label class="field">
+        <span class="field__label">가져오기 방식</span>
+        <select class="input" id="importMode">
+          <option value="replace">전체 교체 (기존 데이터 삭제)</option>
+          <option value="merge">합치기 (같은 직원은 덮어쓰기)</option>
+        </select>
+      </label>
+      <hr class="rule" />
+      <button class="btn btn--danger btn--block" id="btnResetAll" type="button">전체 데이터 삭제</button>
+    </div>
+    <div class="modal__foot">
+      <button class="btn" type="button" data-close-data>닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 설정 -->
+<dialog class="modal" id="settingsModal">
+  <form method="dialog" id="settingsForm" class="modal__body">
+    <h2 class="modal__title">설정</h2>
+    <label class="field">
+      <span class="field__label">회사명</span>
+      <input class="input" name="companyName" maxlength="30" />
+    </label>
+    <label class="field field--row">
+      <input type="checkbox" name="lockEnabled" />
+      <span>관리자 비밀번호 잠금 사용</span>
+    </label>
+    <label class="field">
+      <span class="field__label">관리자 비밀번호</span>
+      <input class="input" name="passcode" type="text" maxlength="30" />
+      <span class="field__hint">
+        브라우저에 그대로 저장되는 간단한 화면 잠금입니다. 실제 보안 인증이 아닙니다.
+      </span>
+    </label>
+    <div class="modal__foot">
+      <button class="btn" value="cancel" formnovalidate type="submit">취소</button>
+      <button class="btn btn--primary" value="save" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
